@@ -18,40 +18,17 @@ import { REC_ITEMS, TOPICS } from "@/lib/recommend";
 type Scope = "mine" | "public";
 type Sort = "relevance" | "time";
 
-const STOP = new Set([
-  "我们","他们","你们","这个","那个","一个","什么","怎么","可以","就是","还有","不是","没有","自己",
-  "这一","那一","本期","节目","这期","期节","时候","因为","所以","但是","如果","已经","现在","知道",
-  "这样","那样","一下","一些","这些","那些","非常","真的","其实","然后","而是","以及","或者","一直",
-]);
-
-/** 从真实标题里抽高频 2–4 字词，保证「试试」点下去一定有结果 */
-function deriveKeywords(titles: string[], n = 6): string[] {
-  const freq = new Map<string, number>();
-  for (const t of titles) {
-    const clean = t.replace(/[\s\p{P}\p{S}]/gu, "");
-    for (let len = 2; len <= 4; len++) {
-      for (let i = 0; i + len <= clean.length; i++) {
-        const g = clean.slice(i, i + len);
-        if (STOP.has(g)) continue;
-        if (!/^[\u4e00-\u9fa5]{2,4}$/.test(g)) continue;
-        freq.set(g, (freq.get(g) ?? 0) + 1);
-      }
-    }
-  }
-  // 同一句话会被切出很多重叠的片段（随机 / 机波 / 随机波…），
-  // 按"频次 × 词长"排序后做一次包含去重，只留最有代表性的说法。
-  const ranked = [...freq.entries()]
-    .filter(([, c]) => c >= 3)
-    .sort((a, b) => b[1] * b[0].length - a[1] * a[0].length);
-
-  const picked: string[] = [];
-  for (const [g] of ranked) {
-    if (picked.some((p) => p.includes(g) || g.includes(p))) continue;
-    picked.push(g);
-    if (picked.length >= n) break;
-  }
-  return picked;
-}
+/**
+ * 「试试」候选词：全部来自真实节目标题的 2–4 字有意义词（人名 / 地名 / 事件 / 主题）。
+ * 不用自动切词，是因为 n-gram 会切出「到美」「人不是」这类无意义碎片。
+ * 运行时还会按当前节目池过滤，只显示确实搜得到的词，保证点下去有结果。
+ */
+const TRIAL_KEYWORDS = [
+  "黄仁勋", "英伟达", "黄帝内经", "硅谷", "咨询师", "方便面",
+  "比亚迪", "宁德时代", "咖啡", "江南", "珠三角", "打工诗人",
+  "机器人", "考公", "量化", "芬兰", "桑拿", "八柱国",
+  "砍手党", "伊朗门", "塔斯汀", "蟹宴", "无聊", "亲戚",
+];
 
 function fmtDur(sec: number | null) {
   if (!sec) return "";
@@ -134,7 +111,7 @@ export function SearchPage({ episodes, topics, transcriptIds, onOpenEpisode }: {
       const hay = `${e.title} ${e.author ?? ""} ${e.summary ?? ""} ${metaByEp.get(e.id) ?? ""}`.toLowerCase();
       return hay.includes(term);
     });
-  }, [pool, term, status, platform, transcriptIds]);
+  }, [pool, term, theme, themedHits, status, platform, transcriptIds]);
 
   const transcriptHits = useMemo(() => {
     if (!term || theme) return [];
@@ -148,7 +125,7 @@ export function SearchPage({ episodes, topics, transcriptIds, onOpenEpisode }: {
       }
     }
     return out.slice(0, 12);
-  }, [term, transcripts, episodes, scope]);
+  }, [term, theme, transcripts, episodes, scope]);
 
   const essenceHits = useMemo(() => {
     if (!term || theme) return [];
@@ -167,7 +144,7 @@ export function SearchPage({ episodes, topics, transcriptIds, onOpenEpisode }: {
       }
     }
     return out.slice(0, 10);
-  }, [term, transcripts, episodes, scope]);
+  }, [term, theme, transcripts, episodes, scope]);
 
   const noteHits = useMemo(() => {
     if (!term || theme) return [];
@@ -178,7 +155,7 @@ export function SearchPage({ episodes, topics, transcriptIds, onOpenEpisode }: {
       for (const n of list) if (n.text.toLowerCase().includes(term)) out.push({ ep, note: n });
     }
     return out.slice(0, 8);
-  }, [term, notesByEp, episodes, scope]);
+  }, [term, theme, notesByEp, episodes, scope]);
 
   const albumHits = useMemo(() => {
     if (!term) return [];
@@ -196,16 +173,19 @@ export function SearchPage({ episodes, topics, transcriptIds, onOpenEpisode }: {
   const total = sortedContent.length + transcriptHits.length + essenceHits.length + noteHits.length + albumHits.length;
   const publicPool = useMemo(() => REC_ITEMS, []);
 
-  // 「试试」= 公共池里真实的栏目词（点下去一定命中）
+  // 「试试」= 真实标题里的有意义关键词，按当前节目池命中情况排序，只留搜得到的
   const keywords = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const r of REC_ITEMS) {
-      const t = (r.topic || "").trim();
-      if (!t || t.length > 8) continue;
-      m.set(t, (m.get(t) ?? 0) + 1);
-    }
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([t]) => t);
-  }, []);
+    const hit = (k: string) => {
+      const t = k.toLowerCase();
+      return pool.filter((e) => `${e.title} ${e.author ?? ""} ${e.summary ?? ""}`.toLowerCase().includes(t));
+    };
+    return TRIAL_KEYWORDS
+      .map((k) => ({ k, n: hit(k).length }))
+      .filter((x) => x.n > 0)
+      .sort((a, b) => b.n - a.n)
+      .slice(0, 6)
+      .map((x) => x.k);
+  }, [pool]);
 
 
   const themeStats = useMemo(() => {
