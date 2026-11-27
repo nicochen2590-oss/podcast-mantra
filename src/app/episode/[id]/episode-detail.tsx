@@ -183,6 +183,8 @@ export function EpisodeDetail({
   // 编辑摘要
   const [editingSummary, setEditingSummary] = useState(false);
   const [summaryDraft, setSummaryDraft] = useState("");
+  // 节目简介展开/收起
+  const [introExpanded, setIntroExpanded] = useState(false);
   // 笔记输入
   const [noteDraft, setNoteDraft] = useState("");
   // 金句批注
@@ -775,14 +777,24 @@ export function EpisodeDetail({
               </div>
             </header>
 
-            {episode.summary && (
-              <section className="ka-intro-block">
-                <span className="ka-intro-label">节目简介</span>
-                <div className="summary-paras">
-                  {toParagraphs(episode.summary, 3).map((para, i) => <p key={i} className="summary-text dim">{para}</p>)}
-                </div>
-              </section>
-            )}
+            {episode.summary && (() => {
+              const paras = toParagraphs(episode.summary, 2);
+              const shown = introExpanded ? paras : paras.slice(0, 2);
+              return (
+                <section className="ka-intro-block">
+                  <span className="ka-intro-label">节目简介</span>
+                  <div className="summary-paras">
+                    {shown.map((para, i) => <p key={i} className="summary-text dim">{para}</p>)}
+                  </div>
+                  {paras.length > 2 && (
+                    <button className="intro-toggle" onClick={() => setIntroExpanded((v) => !v)} aria-expanded={introExpanded}>
+                      {introExpanded ? "收起简介" : `展开完整简介（共 ${paras.length} 段）`}
+                      <ChevronDown size={13} className={introExpanded ? "intro-chevron open" : "intro-chevron"} />
+                    </button>
+                  )}
+                </section>
+              );
+            })()}
 
             {article.sections.map((sec, i) => (
               <section className="ka-sec" key={sec.id}>
@@ -929,13 +941,25 @@ export function EpisodeDetail({
 
             <div className="panel-divider" />
             <div className="panel-head"><h2><Info size={17} /> 节目简介</h2></div>
-            {episode.summary ? (
-              <div className="summary-paras">
-                {toParagraphs(episode.summary).map((para, i) => (
-                  <p key={i} className="summary-text dim">{para}</p>
-                ))}
-              </div>
-            ) : (
+            {episode.summary ? (() => {
+              const paras = toParagraphs(episode.summary, 2);
+              const shown = introExpanded ? paras : paras.slice(0, 2);
+              return (
+                <>
+                  <div className="summary-paras">
+                    {shown.map((para, i) => (
+                      <p key={i} className="summary-text dim">{para}</p>
+                    ))}
+                  </div>
+                  {paras.length > 2 && (
+                    <button className="intro-toggle" onClick={() => setIntroExpanded((v) => !v)} aria-expanded={introExpanded}>
+                      {introExpanded ? "收起简介" : `展开完整简介（共 ${paras.length} 段）`}
+                      <ChevronDown size={13} className={introExpanded ? "intro-chevron open" : "intro-chevron"} />
+                    </button>
+                  )}
+                </>
+              );
+            })() : (
               <p className="summary-text dim">这一期的简介没有留下。{episode.source_url && <a className="inline-link" href={episode.source_url} target="_blank" rel="noreferrer">去原平台看看 ↗</a>}</p>
             )}
             <p className="quality-note">
