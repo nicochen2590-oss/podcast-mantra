@@ -5,9 +5,15 @@ export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
   const refreshed: { name: string; value: string; options?: Record<string, unknown> }[] = [];
 
+  // 兜底：Vercel 上没配环境变量时，用公开只读凭证，避免中间件抛错导致整站 500
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://aoaujvcrtvnauxdrtuuz.supabase.co";
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    || process.env.NEXT_PUBLIC_SUPABASE_KEY
+    || "sb_publishable_Td_y7jeM4TgF7DqmXHK1Mg_96I4eo27";
+
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    url,
+    key,
     {
       cookies: {
         getAll() {
