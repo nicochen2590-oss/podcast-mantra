@@ -4016,8 +4016,11 @@ body { font-size: 15px; }
   background: radial-gradient(150% 110% at 50% 30%, transparent 62%, rgba(150,110,60,.10) 100%);
 }
 .dash-main, .dash-topbar { position: relative; z-index: 1; }
-/* 侧栏保持 sticky（桌面）/ fixed（手机抽屉），只补层级，不能改成 relative */
-.dash-sidebar { z-index: 1; }
+/* 侧栏：桌面 sticky 用 z-index:1；手机抽屉是 fixed，用 z-index:60（见上方 @media max-width:1024px）。
+   这里必须用 min-width 限定桌面，否则会覆盖手机的 60，导致抽屉被遮罩(z-index:55)盖住、点不动。 */
+@media (min-width: 1025px) {
+  .dash-sidebar { z-index: 1; }
+}
 
 @media (max-width: 1000px) {
   .dash-root { background-size: 100% 100%, 0 0, 0 0, 560px 580px; }

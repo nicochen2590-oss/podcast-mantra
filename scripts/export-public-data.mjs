@@ -80,5 +80,9 @@ for (const t of transcripts) {
   );
 }
 
+// 合并本机 AI 分析精华（takeaways/quotes/overview/...）到静态逐字稿，
+// 否则线上访客只能看到正文、看不到「精华」标签页的内容。
+await import("./merge-analysis-into-transcripts.mjs");
+
 console.log(`episodes ${slim.length} · transcripts ${transcripts.length}`);
 console.log(`public-library.json ${(fs.statSync("src/data/public-library.json").size / 1024).toFixed(0)} KB`);

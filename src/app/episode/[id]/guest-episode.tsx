@@ -128,6 +128,37 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
   const [loaded, setLoaded] = useState(false);
   const stopRef = useRef(false);
 
+  /**
+   * 把静态逐字稿文件里的「分析精华」灌进 state。
+   * 这些字段由本机 AI 分析生成（data/analyze/*.json），经
+   * scripts/merge-analysis-into-transcripts.mjs 合并进 public/transcripts/<id>.json，
+   * 让线上访客也能看到核心观点 / 金句 / 概览 / 行动建议 / 案例 / 提问 / 关键词。
+   * 只填空，不覆盖用户本机已有的标注。
+   */
+  const applyBundledExtras = useCallback((t: Record<string, any>) => {
+    if (Array.isArray(t.segments) && t.segments.length) setSegments(t.segments);
+    if (t.article) setArticle(t.article);
+    if (t.edited) setEdited(t.edited);
+    if (Array.isArray(t.chapters) && t.chapters.length) setChapters(t.chapters);
+    if (t.mindmap) setMindmap(t.mindmap);
+    if (t.overview) setOverview(t.overview);
+    if (Array.isArray(t.takeaways) && t.takeaways.length) setTakeaways(t.takeaways);
+    if (Array.isArray(t.insights) && t.insights.length && !(Array.isArray(t.takeaways) && t.takeaways.length)) {
+      setTakeaways((t.insights as { title: string; content: string; start_ms: number; raw?: string }[]).map((x) => ({
+        title: x.title, explain: x.content, evidence: x.raw ?? "", start_ms: x.start_ms,
+      })));
+    }
+    if (Array.isArray(t.quotes) && t.quotes.length) setQuotes(t.quotes);
+    if (Array.isArray(t.highlights) && t.highlights.length) setHighlights(t.highlights);
+    if (Array.isArray(t.actions) && t.actions.length) setActions(t.actions);
+    if (Array.isArray(t.examples) && t.examples.length) setExamples(t.examples);
+    if (Array.isArray(t.questions) && t.questions.length) setQuestions(t.questions);
+    if (Array.isArray(t.keywords) && t.keywords.length) setKeywords(t.keywords);
+    if (t.llm !== undefined) setLlmUsed(Boolean(t.llm));
+    if (t.quality_note) setQualityNote(t.quality_note);
+    if (t.summary) setInsightSummary(t.summary);
+  }, []);
+
   const resolve = useCallback((which: string) => {
     const lib = loadGuestLibrary();
     const base =
@@ -179,17 +210,7 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
           } as unknown as Episode);
           // 云端期拿到元数据后，立刻把静态打包/云端的逐字稿灌进去（否则首屏那一次加载已经错过）
           const tr = (await loadTranscriptFile(which)) ?? (findPublicEpisode(which) || findGuestEpisode(which) ? null : (await cloudTranscript(which)).transcript);
-          if (tr) {
-            if (Array.isArray(tr.segments) && tr.segments.length) setSegments(tr.segments);
-            if (tr.article) setArticle(tr.article);
-            if (Array.isArray(tr.chapters)) setChapters(tr.chapters);
-            if (tr.mindmap) setMindmap(tr.mindmap);
-            if (Array.isArray(tr.insights) && tr.insights.length) {
-              setTakeaways((tr.insights as { title: string; content: string; start_ms: number; raw?: string }[]).map((x) => ({
-                title: x.title, explain: x.content, evidence: x.raw ?? "", start_ms: x.start_ms,
-              })));
-            }
-          }
+          if (tr) applyBundledExtras(tr);
           setLoaded(true);
         } catch {
           setEpisode(null);
@@ -261,22 +282,12 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
               : await cloudTranscript(which).then((r) => ({ found: !!r.transcript, ...r }));
           if (!j?.found) return;
           const t = (j.transcript ?? {}) as Record<string, any>;
-          if (Array.isArray(t.segments) && t.segments.length) setSegments(t.segments);
-          if (t.article) setArticle(t.article);
-          if (t.edited) setEdited(t.edited);
-          if (Array.isArray(t.chapters)) setChapters(t.chapters);
-          if (Array.isArray(t.insights) && t.insights.length) {
-            setTakeaways((t.insights as { title: string; content: string; start_ms: number; raw?: string }[]).map((x) => ({
-              title: x.title, explain: x.content, evidence: x.raw ?? "", start_ms: x.start_ms,
-            })));
-          }
-          if (t.mindmap) setMindmap(t.mindmap);
-          setLlmUsed(Boolean(t.llm));
-          setQualityNote(t.quality_note ?? "来自共享知识库");
+          applyBundledExtras(t);
+          if (!t.quality_note) setQualityNote("来自共享知识库");
         } catch { /* 云端不可用时保持本地空态 */ }
       })();
     }
-  }, [seed, cloud]);
+  }, [seed, cloud, applyBundledExtras]);
 
   useEffect(() => { resolve(id); }, [id, resolve]);
 
