@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "build:static": "node scripts/build-static.mjs"
+    "build:static": "node scripts/build-static.mjs",
+    "quotes": "node tools/build-card-quotes.mjs"
   },
   "dependencies": {
     "next": "16.4.6",

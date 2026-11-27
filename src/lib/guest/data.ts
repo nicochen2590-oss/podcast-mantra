@@ -15,6 +15,8 @@ import type { Episode, Topic, TranscriptSegment } from "@/app/dashboard/types";
 import raw from "@/data/featured-library.json";
 import demoTranscript from "@/data/demo-transcript.json";
 import publicLibrary from "@/data/public-library.json";
+// 由 tools/build-card-quotes.mjs 从已分析的逐字稿里挑出的短句（只搬运，不改写）
+import cardQuotes from "@/data/card-quotes.json";
 
 type FeaturedEpisode = {
   title: string;
@@ -175,6 +177,9 @@ export const GUEST_QUOTES: Record<string, string[]> = {
   ...Object.fromEntries(
     (FILE.episodes ?? []).map((r, i) => [REAL_EPISODES[i].id, r.quote?.trim() ? [r.quote.trim()] : []])
   ),
+  // 逐字稿里已经由分析挑好的短句：以前只出现在详情页「精华」，卡片上看不到，
+  // 这里补上（手填的 quote 在上面，优先级更高）。
+  ...(cardQuotes as Record<string, string[]>),
   [DEMO_GUEST_ID]: ["神经正常的人不会在十一月来芬兰。"],
 };
 

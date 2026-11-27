@@ -41,13 +41,18 @@ function fmtDate(s: string | null) {
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function SearchPage({ episodes, topics, transcriptIds, onOpenEpisode }: {
+export function SearchPage({ episodes, topics, transcriptIds, onOpenEpisode, query, onQueryChange }: {
   episodes: Episode[];
   topics: Topic[];
   transcriptIds: Set<string>;
   onOpenEpisode?: (id: string) => void;
+  /** 顶栏那个搜索框和这里是同一个词，不要各存一份（各存一份就会出现"输完没反应"） */
+  query?: string;
+  onQueryChange?: (v: string) => void;
 }) {
-  const [q, setQ] = useState("");
+  const [localQ, setLocalQ] = useState("");
+  const q = query ?? localQ;
+  const setQ = onQueryChange ?? setLocalQ;
   const [scope, setScope] = useState<Scope>("mine");
   const [sort, setSort] = useState<Sort>("relevance");
   const [status, setStatus] = useState<"all" | "ready" | "pending">("all");
@@ -245,7 +250,6 @@ export function SearchPage({ episodes, topics, transcriptIds, onOpenEpisode }: {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="搜索标题、作者、逐字稿、观点、金句或笔记"
-            autoFocus
           />
           {q && <button className="search-clear" onClick={() => { setQ(""); inputRef.current?.focus(); }}><X size={15} /></button>}
         </div>

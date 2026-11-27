@@ -27,6 +27,8 @@ import {
 } from "@/lib/guest/store";
 import { transcriptTextToSegments } from "@/lib/guest/transcript";
 import { cloudTranscript } from "@/lib/cloud";
+import { IS_STATIC_DEPLOY, STATIC_READONLY_ASR, apiUnavailableMessage } from "@/lib/deploy-mode";
+import ALBUM_MAP from "@/data/album-mapping.json";
 import demoAnalysis from "@/data/demo-analysis.json";
 import { attachTimecodes, buildMindmapFromSegments, type MindNode } from "@/lib/mindmap";
 
@@ -378,6 +380,11 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
 
   async function startAsr() {
     if (!episode) return;
+    // 静态部署没有 /api/transcribe：与其重试三次再报"网络超时"，不如直接说清楚
+    if (IS_STATIC_DEPLOY) {
+      setAsr({ status: "error", cursor: 0, total: episode.duration_sec ?? 0, message: STATIC_READONLY_ASR });
+      return;
+    }
     let audioUrl = episode.audio_url;
     if (!audioUrl) {
       await hydrateAudio();
@@ -413,6 +420,16 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ audio_url: audioUrl, title: episode.title, cursor_sec: cursor, total_sec: total }),
           });
+          // 静态站 / 接口被撤掉时返回的是 HTML 404 页，res.json() 会抛错，
+          // 以前会被当成"超时"白重试三次，提示也误导。这里先看状态和类型。
+          const type = res.headers.get("content-type") ?? "";
+          if (!res.ok || !type.includes("application/json")) {
+            setAsr({
+              status: "error", cursor, total,
+              message: apiUnavailableMessage(res.status),
+            });
+            return;
+          }
           json = await res.json();
           break;
         } catch {
@@ -726,9 +743,21 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
     );
   }
 
+  // 书斋卡片是按 album-mapping.json 显示专辑的；详情页也照同一张表，
+  // 否则同一期在两处会显示成两个专辑（本机手动改过的以手动为准）。
+  const viewTopics = canonicalTopics([...GUEST_TOPICS, ...loadGuestLibrary().topics]);
+  const mappedAlbumName = (ALBUM_MAP as { episodes: Record<string, string> }).episodes[id];
+  let metaTopicId: string | undefined;
+  try {
+    metaTopicId = (JSON.parse(localStorage.getItem(GUEST_META_KEY) || "{}")[id] ?? {}).topic_id;
+  } catch { /* 读不到就按映射表来 */ }
+  const mappedTopic = !metaTopicId && mappedAlbumName
+    ? viewTopics.find((t) => t.name === mappedAlbumName)
+    : undefined;
+  const episodeView = mappedTopic ? { ...episode, topic_id: mappedTopic.id } : episode;
+
   // 关联：同一档节目 / 同一个专辑 / 共用关键词的期
   const related = (() => {
-    if (!episode) return null;
     const lib = loadGuestLibrary();
     const allEpisodes = [...lib.episodes, ...GUEST_EPISODES];
     const map = loadTranscriptMap();
@@ -744,9 +773,9 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
       }
     }
     const similar = allEpisodes
-      .filter((e) => e.id !== id && (e.show_id === episode.show_id || (e.topic_id && e.topic_id === episode.topic_id)))
+      .filter((e) => e.id !== id && (e.show_id === episodeView.show_id || (e.topic_id && e.topic_id === episodeView.topic_id)))
       .slice(0, 4);
-    const relTopics = [...GUEST_TOPICS, ...lib.topics].filter((t) => t.id === episode.topic_id);
+    const relTopics = [...GUEST_TOPICS, ...lib.topics].filter((t) => t.id === episodeView.topic_id);
     return {
       episodes: similar,
       topics: relTopics,
@@ -756,8 +785,8 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
 
   return (
     <EpisodeDetail
-      episode={episode}
-      topic={topic}
+      episode={episodeView}
+      topic={mappedTopic ?? topic}
       segments={segments}
       summary={summaryOverride ?? summary}
       mindmap={mindmap}
@@ -799,7 +828,7 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
       actions={actions}
       examples={examples}
       questions={questions}
-      topics={canonicalTopics(GUEST_TOPICS.concat(loadGuestLibrary().topics))}
+      topics={viewTopics}
       onMoveToAlbum={isSample ? undefined : handleMoveToAlbum}
     />
   );

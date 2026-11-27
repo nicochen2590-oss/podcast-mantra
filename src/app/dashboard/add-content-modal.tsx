@@ -9,6 +9,7 @@ import type { ParsedEpisode } from "@/lib/parse/xiaoyuzhou";
 import type { Episode, Topic } from "./types";
 import { addGuestTopic, loadGuestLibrary, makeLocalEpisode } from "@/lib/guest/store";
 import { friendlyError } from "@/lib/friendly-error";
+import { IS_STATIC_DEPLOY, STATIC_READONLY_PARSE } from "@/lib/deploy-mode";
 
 type Stage = "input" | "parsing" | "preview" | "saving" | "done" | "error";
 
@@ -103,6 +104,8 @@ export function AddContentModal({
 
   async function doParse() {
     if (!urls.length) return;
+    // 静态站没有 /api/parse：别让 404 变成"解析失败"，直接说明原因
+    if (IS_STATIC_DEPLOY) { setErrorMsg(STATIC_READONLY_PARSE); setStage("error"); return; }
     if (urls.length > 1) return doParseMany();
     setStage("parsing");
     setErrorMsg("");

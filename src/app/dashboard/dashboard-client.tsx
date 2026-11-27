@@ -385,10 +385,11 @@ export function DashboardClient({
     return list[0] ?? null;
   }, [episodes]);
 
-  // 全局搜索：云端接口 + 本地兜底。输入时自动回到内容库并清掉专辑筛选。
+  // 全局搜索：本地匹配出命中的 id，内容典藏和全局搜索页共用同一份结果。
+  // 注意这里不要改 nav：以前一敲字就 setNav("library")，会把刚切过去的
+  // 全局搜索页立刻卸载，光标随之丢失，看起来就像"搜索框点不动"。
   useEffect(() => {
     if (!query.trim()) { setSearchIds(null); setSearching(false); return; }
-    setNav("library");
     setTopicFilter("all");
     setSearching(true);
     const timer = setTimeout(() => {
@@ -684,6 +685,8 @@ export function DashboardClient({
               episodes={episodes}
               topics={topics}
               transcriptIds={transcriptIds}
+              query={query}
+              onQueryChange={setQuery}
               onOpenEpisode={(id) => { window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/episode/${id}`); }}
             />
           )}

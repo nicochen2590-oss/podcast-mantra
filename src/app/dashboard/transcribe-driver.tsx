@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { Episode } from "./types";
+import { IS_STATIC_DEPLOY } from "@/lib/deploy-mode";
 
 // 模块级锁：React StrictMode 会双挂载 effect，防止两条轮询链同时打免费接口
 let busy = false;
@@ -37,6 +38,8 @@ export function TranscribeDriver({
 
   useEffect(() => {
     if (!key) return;
+    // 静态部署没有 /api/transcribe，轮询只会一直 404，干脆不启动
+    if (IS_STATIC_DEPLOY) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
 

@@ -4,6 +4,9 @@ const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, "");
 
 const nextConfig = {
   reactStrictMode: true,
+  // 把「这次是不是静态导出」告诉浏览器端：静态站没有 /api，
+  // 转写 / 解析等入口要改成只读提示，而不是重试三次再报网络错误。
+  env: { NEXT_PUBLIC_PM_STATIC: STATIC ? "1" : "0" },
   ...(STATIC ? { output: "export", trailingSlash: true, images: { unoptimized: true } } : {}),
   ...(BASE_PATH ? { basePath: BASE_PATH, assetPrefix: BASE_PATH } : {}),
   // Next.js 16 默认拦截跨域开发资源；允许本机两种回环地址访问，
