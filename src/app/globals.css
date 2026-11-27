@@ -4015,7 +4015,9 @@ body { font-size: 15px; }
   position: fixed; inset: 0; z-index: 0; pointer-events: none;
   background: radial-gradient(150% 110% at 50% 30%, transparent 62%, rgba(150,110,60,.10) 100%);
 }
-.dash-main, .dash-sidebar, .dash-topbar { position: relative; z-index: 1; }
+.dash-main, .dash-topbar { position: relative; z-index: 1; }
+/* 侧栏保持 sticky（桌面）/ fixed（手机抽屉），只补层级，不能改成 relative */
+.dash-sidebar { z-index: 1; }
 
 @media (max-width: 1000px) {
   .dash-root { background-size: 100% 100%, 0 0, 0 0, 560px 580px; }
