@@ -164,6 +164,20 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
             published_at: episode.published_at ?? null,
             summary: episode.summary ?? null,
           } as unknown as Episode);
+          // 云端期拿到元数据后，立刻把打包/云端的逐字稿灌进去（否则首屏那一次加载已经错过）
+          const b = (BUNDLED as Record<string, Record<string, any>>)[which];
+          const tr = b ?? (await cloudTranscript(which)).transcript;
+          if (tr) {
+            if (Array.isArray(tr.segments) && tr.segments.length) setSegments(tr.segments);
+            if (tr.article) setArticle(tr.article);
+            if (Array.isArray(tr.chapters)) setChapters(tr.chapters);
+            if (tr.mindmap) setMindmap(tr.mindmap);
+            if (Array.isArray(tr.insights) && tr.insights.length) {
+              setTakeaways((tr.insights as { title: string; content: string; start_ms: number; raw?: string }[]).map((x) => ({
+                title: x.title, explain: x.content, evidence: x.raw ?? "", start_ms: x.start_ms,
+              })));
+            }
+          }
           setLoaded(true);
         } catch {
           setEpisode(null);
