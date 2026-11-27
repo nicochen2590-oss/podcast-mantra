@@ -694,19 +694,19 @@ export function EpisodeDetail({
         {episode.audio_url && (
           <section className="detail-player sketch-card">
             <audio ref={audioRef} src={episode.audio_url} preload="metadata" onLoadedMetadata={() => { if (audioRef.current) audioRef.current.playbackRate = rate; }} />
+            <div className="player-progress" onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+              const dur = audioRef.current?.duration || episode.duration_sec || 0;
+              if (dur) seek(ratio * dur * 1000);
+            }}>
+              <div className="player-bar"><i style={{ width: `${playerProgress}%` }} /></div>
+              <div className="player-times"><span>{ts(current)}</span><span>{episode.duration_sec ? fmtDur(episode.duration_sec) : ""}</span></div>
+            </div>
             <div className="player-row">
               <button className="player-btn" onClick={() => skip(-15)} title="后退15秒"><SkipBack size={18} /></button>
               <button className="player-play" onClick={togglePlay}>{playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</button>
               <button className="player-btn" onClick={() => skip(15)} title="前进15秒"><SkipForward size={18} /></button>
-              <div className="player-progress" onClick={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-                const dur = audioRef.current?.duration || episode.duration_sec || 0;
-                if (dur) seek(ratio * dur * 1000);
-              }}>
-                <div className="player-bar"><i style={{ width: `${playerProgress}%` }} /></div>
-                <div className="player-times"><span>{ts(current)}</span><span>{episode.duration_sec ? fmtDur(episode.duration_sec) : ""}</span></div>
-              </div>
               <button className="player-rate" onClick={changeRate} title="倍速"><Gauge size={14} />{rate}×</button>
               <Volume2 size={17} className="player-vol" />
             </div>
@@ -742,20 +742,22 @@ export function EpisodeDetail({
             >
               <t.icon size={14} /> {t.label}
               {t.key === "transcript" && segments.length > 0 && <em>{segments.length}</em>}
-              {t.key === "essence" && (highlights?.length ?? 0) > 0 && <em>{highlights!.length}</em>}
+              {t.key === "essence" && (highlights?.length ?? 0) + (quotes?.length ?? 0) > 0 && <em>{(highlights?.length ?? 0) + (quotes?.length ?? 0)}</em>}
             </button>
           ))}
           </nav>
-          {onRetranscribe && segments.length > 0 && (
-            <button className="reanalyze-btn" onClick={onRetranscribe} title="清掉旧稿，用当前音频重新转写一遍">
-              <RotateCw size={12} /> 重新转写
-            </button>
-          )}
-          {onReanalyze && (
-            <button className="reanalyze-btn" onClick={runReanalyze} disabled={reBusy || reanalyzing} title="用当前逐字稿重新生成文章/导图/时间轴/精华">
-              {reBusy || reanalyzing ? <><Loader2 size={12} className="spin" /> 整理中…</> : <><RotateCw size={12} /> 重新整理</>}
-            </button>
-          )}
+          <div className="reanalyze-row">
+            {onRetranscribe && segments.length > 0 && (
+              <button className="reanalyze-btn" onClick={onRetranscribe} title="清掉旧稿，用当前音频重新转写一遍">
+                <RotateCw size={12} /> 重新转写
+              </button>
+            )}
+            {onReanalyze && (
+              <button className="reanalyze-btn" onClick={runReanalyze} disabled={reBusy || reanalyzing} title="用当前逐字稿重新生成文章/导图/时间轴/精华">
+                {reBusy || reanalyzing ? <><Loader2 size={12} className="spin" /> 整理中…</> : <><RotateCw size={12} /> 重新整理</>}
+              </button>
+            )}
+          </div>
         </div>
       {reMsg && <p className="re-msg">{reMsg}</p>}
 

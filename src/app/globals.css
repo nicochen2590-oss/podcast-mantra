@@ -747,7 +747,9 @@ select.modal-input { cursor: pointer; }
 .detail-ai-note, .transcript-demo-note { display: inline-flex; align-items: center; gap: 5px; margin-top: 14px; font-size: 10.5px; color: var(--muted); background: rgba(125,107,171,.07); padding: 5px 10px; border-radius: 20px; }
 
 .detail-player { padding: 20px 24px; }
-.player-row { display: flex; align-items: center; gap: 12px; }
+/* 桌面：进度条与控制键同一行；手机：两行（见下方媒体查询） */
+.detail-player { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.player-row { display: flex; align-items: center; gap: 12px; order: 2; }
 .player-btn { border: 0; background: none; color: var(--muted); padding: 6px; display: flex; }
 .player-btn:hover { color: var(--primary); }
 .player-play {
@@ -756,12 +758,19 @@ select.modal-input { cursor: pointer; }
   box-shadow: 0 6px 14px -6px rgba(125,107,171,.9); transition: transform .16s;
 }
 .player-play:hover { transform: scale(1.07); }
-.player-progress { flex: 1; min-width: 0; }
+.player-progress { flex: 1 1 240px; min-width: 200px; order: 1; }
 .player-bar { height: 6px; border-radius: 20px; background: #e8e1d4; overflow: hidden; }
 .player-bar i { display: block; height: 100%; background: linear-gradient(90deg, #9a8bc4, #7d6bab); border-radius: 20px; }
-.player-times { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 5px; }
+.player-times { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 5px; white-space: nowrap; }
 .player-vol { color: var(--muted); }
 .player-hint { font-size: 11px; color: var(--muted); margin-top: 12px; text-align: center; }
+
+@media (max-width: 720px) {
+  .detail-player { gap: 12px; }
+  .player-progress { flex: 1 1 100%; order: 1; min-width: 0; }
+  .player-row { order: 2; width: 100%; justify-content: center; gap: 18px; }
+  .player-times { font-size: 11px; }
+}
 
 .transcript-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .transcript-sub { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); margin-top: 5px; }
@@ -1055,6 +1064,10 @@ select.modal-input { cursor: pointer; }
 .mindmap-scroll { overflow: auto; max-height: 640px; padding: 4px 2px 10px; }
 .mindmap-canvas { position: relative; }
 .mindmap-lines { position: absolute; inset: 0; pointer-events: none; }
+/* 手机端：导图整体缩小，让一屏能看到更多层级（否则固定列宽只能看到二级） */
+@media (max-width: 720px) {
+  .mindmap-scroll { zoom: 0.62; max-height: 520px; }
+}
 
 .mindmap-deep {
   display: inline-flex; align-items: center; gap: 4px;
@@ -1865,7 +1878,11 @@ select.modal-input { cursor: pointer; }
 }
 @media (max-width: 760px) {
   .folio-stage { min-height: 620px; }
-  .folio-copy { top: 34%; width: 90%; }
+  /* 文案居中偏上，加柔光背板，避免被环绕书封面盖住 */
+  .folio-copy {
+    top: 40%; width: 88%; padding: 18px 14px; border-radius: 20px;
+    background: radial-gradient(ellipse at center, rgba(250,246,236,.94) 0%, rgba(250,246,236,.82) 55%, rgba(250,246,236,0) 78%);
+  }
   .folio-copy h1.brush-title { font-size: 30px; }
   .folio-sub { font-size: 12px; }
   .folio-guest-note { font-size: 10.5px; }
@@ -1881,6 +1898,8 @@ select.modal-input { cursor: pointer; }
 @media (max-width: 460px) {
   .fs-grid { grid-template-columns: repeat(2, 1fr); }
   .folio-kicker { font-size: 10px; }
+  .folio-copy { top: 42%; }
+  .folio-copy h1.brush-title { font-size: 26px; }
 }
 
 /* --- 减少动效：书静止成环，展开用瞬时状态 --- */
@@ -1977,16 +1996,23 @@ select.modal-input { cursor: pointer; }
   .dash-hero h1.brush-title { font-size: 26px; }
 }
 
-/* 手机端：侧栏只剩图标，筛选条横向滑动 */
+/* 手机端：侧栏是滑出的抽屉(宽 260px)，保留文字、左对齐；筛选条横向滑动 */
 @media (max-width: 720px) {
-  .dash-logo-name, .dash-nav-label, .dash-nav-item span, .dash-nav-item em,
-  .dash-add-text, .dash-user-mail, .dash-side-note, .dash-collapse { display: none; }
-  .dash-logo { justify-content: center; padding: 0 0 14px; }
-  .dash-add-btn { width: 38px; height: 38px; padding: 0; gap: 0; margin: 0 auto 12px; border-radius: 12px; }
+  .dash-sidebar { padding: 18px 14px; }
+  .dash-logo { justify-content: flex-start; padding: 0 0 14px; }
+  .dash-logo-name { display: inline; }
+  .dash-nav-label { display: block; }
+  .dash-nav-item span { display: inline; font-size: 14px; }
+  .dash-nav-item em { display: inline; font-size: 11px; }
+  .dash-nav-item { justify-content: flex-start; padding: 11px 12px; gap: 12px; }
+  .dash-add-btn { width: auto; height: auto; padding: 10px 16px; gap: 8px; margin: 0 0 14px; border-radius: 12px; }
+  .dash-add-text { display: inline; }
   .dash-add-btn svg { width: 18px; height: 18px; }
-  .dash-nav-item { justify-content: center; padding: 10px 0; font-size: 0; }
-  .dash-user { justify-content: center; padding: 10px 0 0; }
-  .dash-avatar { width: 26px; height: 26px; font-size: 11px; }
+  .dash-user { justify-content: flex-start; padding: 10px 0 0; }
+  .dash-user-mail { display: inline; }
+  .dash-side-note { display: flex; }
+  .dash-avatar { width: 30px; height: 30px; font-size: 12px; }
+  .dash-collapse { display: none; }
 
   .dash-filter {
     flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
@@ -3445,6 +3471,7 @@ body {
 .tx-nav-name { font-size: 12px; line-height: 1.45; }
 .tx-nav-time { grid-column: 2; font-family: "DM Mono", monospace; font-size: 9px; color: #c0b6d0; }
 
+.tx-body { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 .tx-ch { margin-bottom: 44px; scroll-margin-top: 90px; }
 .tx-ch-head { border-bottom: 1px solid #e3dbcb; padding-bottom: 12px; margin-bottom: 18px; }
 .tx-ch-no { font-family: "DM Mono", monospace; font-size: 9px; letter-spacing: .2em; color: #b0a692; }
@@ -3463,10 +3490,19 @@ body {
 
 @media (max-width: 860px) {
   .tx-reader { grid-template-columns: 1fr; gap: 14px; }
-  .tx-nav { position: static; flex-direction: row; overflow-x: auto; max-height: none; padding-bottom: 6px; }
+  /* 章节目录：横向可滑动，允许触摸惯性，隐藏滚动条 */
+  .tx-nav {
+    position: static; flex-direction: row; overflow-x: auto; overflow-y: hidden;
+    max-height: none; padding-bottom: 10px; gap: 8px;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none; touch-action: pan-x;
+  }
+  .tx-nav::-webkit-scrollbar { display: none; }
   .tx-nav-title { display: none; }
-  .tx-nav-item { flex: 0 0 auto; border: 1px solid #e3dbcb; background: #FFFDF8; }
-  .tx-nav-name { font-size: 11.5px; white-space: nowrap; }
+  .tx-nav-item {
+    flex: 0 0 auto; scroll-snap-align: start;
+    border: 1px solid #e3dbcb; background: #FFFDF8; min-width: 0;
+  }
+  .tx-nav-name { font-size: 11.5px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
   .tx-p { grid-template-columns: 44px minmax(0, 1fr); }
   .tx-p p { font-size: 14.5px; }
 }
@@ -3864,6 +3900,7 @@ body { font-size: 15px; }
 /* 详情页：tab 栏右侧常驻「重新整理」 */
 .detail-bar { display: flex; align-items: center; gap: 10px; }
 .detail-bar .detail-tabs { flex: 1; min-width: 0; }
+.reanalyze-row { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .reanalyze-btn {
   display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto;
   padding: 7px 14px; border-radius: 18px; font-size: 12.5px;
@@ -3872,7 +3909,22 @@ body { font-size: 15px; }
 }
 .reanalyze-btn:hover { border-color: rgba(125,107,171,.5); color: var(--primary); background: rgba(125,107,171,.06); }
 .reanalyze-btn:disabled { opacity: .6; }
-@media (max-width: 720px) { .detail-bar { flex-wrap: wrap; } }
+
+/* 手机端：标签全部平铺展开（2 行×3 列），不再横向滚动；重新转写/整理单独放第二排 */
+@media (max-width: 720px) {
+  .detail-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .detail-bar .detail-tabs {
+    flex: none; width: 100%; overflow: visible; flex-wrap: wrap; gap: 6px;
+    display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px;
+  }
+  .detail-tabs .detail-tab {
+    justify-content: center; padding: 9px 4px; font-size: 12px; gap: 3px;
+    min-width: 0; white-space: nowrap;
+  }
+  .detail-tabs .detail-tab svg { width: 13px; height: 13px; }
+  .reanalyze-row { width: 100%; justify-content: stretch; }
+  .reanalyze-row .reanalyze-btn { flex: 1; justify-content: center; padding: 9px 8px; }
+}
 
 .build-tag {
   position: fixed; right: 10px; bottom: 8px; z-index: 80;

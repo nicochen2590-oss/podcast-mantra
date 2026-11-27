@@ -13,6 +13,7 @@ import {
   GUEST_CARD, GUEST_QUOTES, GUEST_FACETS, GUEST_STATS,
   sourceUrlOf, displayCover, type Facet,
 } from "@/lib/guest/data";
+import BUNDLED_TRANSCRIPT_IDS from "@/data/bundled-transcript-ids.json";
 
 const PLATFORM_LABEL: Record<string, string> = {
   xiaoyuzhou: "小宇宙", bilibili: "B站", douyin: "抖音", xiaohongshu: "小红书", other: "链接",
@@ -164,8 +165,9 @@ export function LibraryStage(props: Props) {
   function getRing(W: number, H: number, mobile: boolean) {
     const key = `${W}x${H}`;
     if (ringRef.current?.key === key) return ringRef.current;
-    const a = W * (mobile ? 0.5 : 0.42);
-    const b = H * (mobile ? 0.42 : 0.43);
+    // 手机端：环更贴边、纵向拉扁，把中间让给文案，避免书封面盖住顶部标题
+    const a = W * (mobile ? 0.56 : 0.42);
+    const b = H * (mobile ? 0.34 : 0.43);
     const N = 720;
     const pts: { x: number; y: number }[] = [];
     const cum: number[] = [0];
@@ -215,7 +217,7 @@ export function LibraryStage(props: Props) {
       const t = now / 1000;
       const W = stage.clientWidth, H = stage.clientHeight;
       const mobile = W < 720;
-      const bw = mobile ? Math.min(W * 0.28, 128) : Math.max(112, Math.min(178, W * 0.128));
+      const bw = mobile ? Math.min(W * 0.24, 104) : Math.max(112, Math.min(178, W * 0.128));
       const bh = bw * 1.24;
       const d = bw * 0.085;
       const dimKey = `${bw.toFixed(0)}`;
@@ -426,12 +428,15 @@ export function LibraryStage(props: Props) {
   const topicOf = (ep: Episode) => topics.find((t) => t.id === ep.topic_id)?.name ?? "拾光杂记";
 
   const articleCount = (() => {
+    // 构建期打包的「已整理」期数（静态站访客 localStorage 为空，不能只靠它）
+    const bundled = new Set<string>(BUNDLED_TRANSCRIPT_IDS as string[]);
     try {
       const raw = JSON.parse(localStorage.getItem("pm_guest_transcripts_v1") || "{}") as Record<string, { article?: unknown }>;
-      return Object.values(raw).filter((t) => t && t.article).length;
-    } catch {
-      return 0;
-    }
+      for (const [id, t] of Object.entries(raw)) {
+        if (t && t.article) bundled.add(id);
+      }
+    } catch { /* 本机没有也不影响静态计数 */ }
+    return bundled.size;
   })();
   const archiveLine = `${episodes.length} 期声音 · ${articleCount} 篇知识文章`;
 
