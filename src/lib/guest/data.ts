@@ -14,6 +14,7 @@
 import type { Episode, Topic, TranscriptSegment } from "@/app/dashboard/types";
 import raw from "@/data/featured-library.json";
 import demoTranscript from "@/data/demo-transcript.json";
+import publicLibrary from "@/data/public-library.json";
 
 type FeaturedEpisode = {
   title: string;
@@ -260,6 +261,46 @@ export function findGuestEpisode(id: string): Episode | null {
 
 export function isLocalEpisodeId(id: string) {
   return id.startsWith("guest-local-");
+}
+
+/**
+ * 云端公开库的离线快照（470 期，由 scripts/export-public-data.mjs 导出）。
+ *
+ * 部署后不再依赖 Supabase 才能列目录：访客打开页面就有全部期数与节目简介，
+ * 逐字稿则按需从 /transcripts/<id>.json 取（同源静态文件）。
+ */
+type PublicRow = {
+  id: string; title: string; show?: string | null; author?: string | null;
+  cover_url?: string | null; audio_url?: string | null; duration_sec?: number | null;
+  published_at?: string | null; source_url?: string | null; platform?: string | null;
+  summary?: string | null; created_at?: string | null;
+};
+
+const PUBLIC_BY_ID = new Map<string, Episode>();
+for (const r of publicLibrary as PublicRow[]) {
+  PUBLIC_BY_ID.set(r.id, {
+    id: r.id,
+    title: r.title,
+    episode_no: null,
+    cover_url: r.cover_url ?? null,
+    audio_url: r.audio_url ?? null,
+    source_url: r.source_url ?? null,
+    platform: normPlatform(r.platform),
+    duration_sec: r.duration_sec ?? null,
+    published_at: r.published_at ?? null,
+    transcript_status: "ready",
+    created_at: r.created_at ?? r.published_at ?? SEED_ADDED_AT,
+    added_at: r.created_at ?? r.published_at ?? SEED_ADDED_AT,
+    topic_id: null,
+    author: r.author ?? r.show ?? null,
+    summary: r.summary ?? null,
+  });
+}
+
+export const PUBLIC_EPISODES: Episode[] = [...PUBLIC_BY_ID.values()];
+
+export function findPublicEpisode(id: string): Episode | null {
+  return PUBLIC_BY_ID.get(id) ?? null;
 }
 
 /** 清单是否还是空的：页面据此切到「空位书」引导态 */

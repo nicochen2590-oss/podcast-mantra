@@ -22,14 +22,13 @@ import { DailyPage } from "./daily-page";
 import { SearchPage } from "./search-page";
 import { FontSwitcher } from "./font-switcher";
 import ALBUM_MAP from "@/data/album-mapping.json";
-import { cloudLibrary, cloudTranscriptIds } from "@/lib/cloud";
-import BUNDLED_TRANSCRIPTS from "@/data/bundled-transcripts.json";
+import BUNDLED_TRANSCRIPT_IDS from "@/data/bundled-transcript-ids.json";
 import { mergeDuplicateTopics, normalizeAlbums, canonicalTopic, rebuildCanonicalAlbums, renameTopicById, CANONICAL_TOPICS } from "@/lib/guest/store";
 import { useSearchParams } from "next/navigation";
 import { LibraryStage } from "./library-stage";
 import { ShowCover } from "./show-cover";
 import { FlowerRatingReadonly, FLOWER_WORDS } from "./flower-rating";
-import { GUEST_LIBRARY_EMPTY, GUEST_SEGMENTS, GUEST_CARD, displayCover } from "@/lib/guest/data";
+import { GUEST_LIBRARY_EMPTY, GUEST_SEGMENTS, GUEST_CARD, PUBLIC_EPISODES, displayCover } from "@/lib/guest/data";
 import {
   loadGuestLibrary, addGuestEpisode, addGuestTopic, updateGuestEpisode, removeGuestEpisode,
   loadTranscriptMap, loadHiddenEpisodes, hideEpisodes,
@@ -44,6 +43,8 @@ const PLATFORM_LABEL: Record<string, string> = {
 
 const FALLBACK_TOPIC: Topic = { id: "__fallback__", name: "拾光杂记", color: "#8d8b96" };
 const STORE_KEY = "pm_episode_meta";
+/** 34 份逐字稿的 id：只用来打「全文」标，正文在详情页按需加载 */
+const TRANSCRIPT_ID_SET = new Set<string>(BUNDLED_TRANSCRIPT_IDS);
 
 function fmtDuration(sec: number | null) {
   if (!sec) return "";
@@ -228,20 +229,8 @@ export function DashboardClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [hiddenEps, setHiddenEps] = useState<string[]>([]);
   const [hiddenTopics, setHiddenTopics] = useState<string[]>([]);
-  const [cloudEpisodes, setCloudEpisodes] = useState<typeof initialEpisodes>([]);
-  const [cloudTxIds, setCloudTxIds] = useState<string[]>([]);
-
-  // 上线后所有人读云端清单；本机数据优先（本机有编辑过的元数据）
-  useEffect(() => {
-    let alive = true;
-    cloudLibrary()
-      .then((list) => { if (alive && list.length) setCloudEpisodes(list as never); })
-      .catch(() => { /* 离线时只用本机数据 */ });
-    cloudTranscriptIds()
-      .then((ids) => { if (alive && ids.length) setCloudTxIds(ids); })
-      .catch(() => { /* 忽略 */ });
-    return () => { alive = false; };
-  }, []);
+  // 公开库已随构建打包（470 期），打开即有内容；不再依赖运行时接口
+  const [cloudEpisodes] = useState<typeof initialEpisodes>(PUBLIC_EPISODES as never);
 
   // 从开屏进来时，先铺一张同色的纸，等首页渲染好再向上揭开
   useEffect(() => {
@@ -299,8 +288,8 @@ export function DashboardClient({
     const mappedIds = new Set(Object.keys((ALBUM_MAP as { episodes: Record<string, string> }).episodes));
     return [...local, ...fromCloud]
       .filter((e) => !hidden.has(e.id))
-      // 只展示这次分类重构的 410 期，避免和公共索引里的旧节目混在一起
-      .filter((e) => mappedIds.size === 0 || mappedIds.has(e.id));
+      // 展示这次分类重构的 410 期；同时保留 34 份逐字稿所在的期，保证「全文」都能点开
+      .filter((e) => mappedIds.size === 0 || mappedIds.has(e.id) || TRANSCRIPT_ID_SET.has(e.id));
   }, [guestLib.episodes, initialEpisodes, hiddenEps, cloudEpisodes]);
   const topics = useMemo(() => {
     const hidden = new Set(hiddenTopics);
@@ -382,11 +371,10 @@ export function DashboardClient({
     const set = new Set<string>(Object.keys(GUEST_SEGMENTS));
     Object.keys(loadTranscriptMap()).forEach((id) => set.add(id));
     guestLib.episodes.forEach((e) => { if (e.transcript_status === "ready") set.add(e.id); });
-    Object.keys(BUNDLED_TRANSCRIPTS).forEach((id) => set.add(id));
-    cloudTxIds.forEach((id) => set.add(id));
+    BUNDLED_TRANSCRIPT_IDS.forEach((id) => set.add(id));
     return set;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guestLib, localMeta, txNonce, cloudTxIds]);
+  }, [guestLib, localMeta, txNonce]);
 
   const topicMap = useMemo(() => Object.fromEntries(topics.map((t) => [t.id, t])), [topics]);
   const markedCount = useMemo(() => episodes.filter((e) => (e.rating && e.rating > 0) || e.note?.trim()).length, [episodes]);
@@ -696,7 +684,7 @@ export function DashboardClient({
               episodes={episodes}
               topics={topics}
               transcriptIds={transcriptIds}
-              onOpenEpisode={(id) => { window.location.assign(`/episode/${id}`); }}
+              onOpenEpisode={(id) => { window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/episode/${id}`); }}
             />
           )}
 
@@ -816,7 +804,7 @@ export function DashboardClient({
               episodes={episodes}
               onBack={() => setOpenAlbum(null)}
               onOpenTopic={(id) => { const t = topics.find((x) => x.id === id); if (t) setOpenAlbum(t); }}
-              onOpenEpisode={(id) => { window.location.assign(`/episode/${id}`); }}
+              onOpenEpisode={(id) => { window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/episode/${id}`); }}
               onDelete={(t) => { deleteAlbum(t); setOpenAlbum(null); }}
             />
           ) : (

@@ -396,7 +396,7 @@ export function LibraryStage(props: Props) {
       // 触屏点一下先展开，再点一次进详情
       if (focus === drag.i) {
         const s = slots[drag.i];
-        if (s?.kind === "ep") window.location.href = `/episode/${s.ep.id}`;
+        if (s?.kind === "ep") window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/episode/${s.ep.id}`;
         else onAdd();
       } else {
         setFocus(drag.i);

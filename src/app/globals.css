@@ -2878,16 +2878,6 @@ select.modal-input { cursor: pointer; }
   font-display: swap;
 }
 @font-face {
-  font-family: "DingLieSong";
-  src: url("/fonts/DingLieSongKe.ttf") format("truetype");
-  font-display: swap;
-}
-@font-face {
-  font-family: "DingLie";
-  src: url("/fonts/DingLieZhuHaiTi.ttf") format("truetype");
-  font-display: swap;
-}
-@font-face {
   font-family: "YunFengHanChan";
   src: url("/fonts/YunFengHanChanTi.ttf") format("truetype");
   font-display: swap;

@@ -17,7 +17,7 @@ import type {
   Chapter, Overview, Takeaway, ActionInsight, ExampleStory, KnowledgeArticle,
 } from "@/app/dashboard/types";
 import {
-  GUEST_SEGMENTS, GUEST_SUMMARY, GUEST_TOPICS, GUEST_EPISODES, DEMO_GUEST_ID, findGuestEpisode,
+  GUEST_SEGMENTS, GUEST_SUMMARY, GUEST_TOPICS, GUEST_EPISODES, DEMO_GUEST_ID, findGuestEpisode, findPublicEpisode,
 } from "@/lib/guest/data";
 import {
   GUEST_META_KEY, getLocalTranscript, loadGuestLibrary, loadTranscriptMap,
@@ -27,9 +27,20 @@ import {
 } from "@/lib/guest/store";
 import { transcriptTextToSegments } from "@/lib/guest/transcript";
 import { cloudTranscript } from "@/lib/cloud";
-import BUNDLED from "@/data/bundled-transcripts.json";
 import demoAnalysis from "@/data/demo-analysis.json";
 import { attachTimecodes, buildMindmapFromSegments, type MindNode } from "@/lib/mindmap";
+
+/** 逐字稿正文按需从同源静态文件取：不再把 34 份稿全部塞进 JS 包 */
+async function loadTranscriptFile(id: string): Promise<Record<string, any> | null> {
+  try {
+    const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+    const res = await fetch(`${base}/transcripts/${encodeURIComponent(id)}.json`);
+    if (!res.ok) return null;
+    return (await res.json()) as Record<string, any>;
+  } catch {
+    return null;
+  }
+}
 
 type EpisodeMeta = { rating?: number; note?: string; topic_id?: string };
 
@@ -122,6 +133,8 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
     const base =
       lib.episodes.find((e) => e.id === which) ??
       findGuestEpisode(which) ??
+      // 构建期从公开库快照带下来的那一期（静态部署的主要来源）
+      (seed && seed.id === which ? seed : null) ??
       // 云端共享库里的期：服务端已经把元数据取回来了
       (cloud && (cloud.id === which || cloud.episode_id === which)
         ? ({
@@ -164,9 +177,8 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
             published_at: episode.published_at ?? null,
             summary: episode.summary ?? null,
           } as unknown as Episode);
-          // 云端期拿到元数据后，立刻把打包/云端的逐字稿灌进去（否则首屏那一次加载已经错过）
-          const b = (BUNDLED as Record<string, Record<string, any>>)[which];
-          const tr = b ?? (await cloudTranscript(which)).transcript;
+          // 云端期拿到元数据后，立刻把静态打包/云端的逐字稿灌进去（否则首屏那一次加载已经错过）
+          const tr = (await loadTranscriptFile(which)) ?? (findPublicEpisode(which) || findGuestEpisode(which) ? null : (await cloudTranscript(which)).transcript);
           if (tr) {
             if (Array.isArray(tr.segments) && tr.segments.length) setSegments(tr.segments);
             if (tr.article) setArticle(tr.article);
@@ -241,10 +253,12 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
     if (!stored) {
       void (async () => {
         try {
-          const bundled = (BUNDLED as Record<string, Record<string, unknown>>)[which];
+          const bundled = await loadTranscriptFile(which);
           const j = bundled
             ? { found: true, transcript: bundled, episode: null }
-            : await cloudTranscript(which).then((r) => ({ found: !!r.transcript, ...r }));
+            : findPublicEpisode(which) || findGuestEpisode(which)
+              ? { found: false, transcript: null, episode: null }
+              : await cloudTranscript(which).then((r) => ({ found: !!r.transcript, ...r }));
           if (!j?.found) return;
           const t = (j.transcript ?? {}) as Record<string, any>;
           if (Array.isArray(t.segments) && t.segments.length) setSegments(t.segments);
@@ -262,7 +276,7 @@ export function GuestEpisodeView({ id, seed, cloud }: { id: string; seed: Episod
         } catch { /* 云端不可用时保持本地空态 */ }
       })();
     }
-  }, []);
+  }, [seed, cloud]);
 
   useEffect(() => { resolve(id); }, [id, resolve]);
 
